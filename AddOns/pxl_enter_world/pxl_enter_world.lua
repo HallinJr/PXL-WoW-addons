@@ -1,165 +1,244 @@
+local PLAYER_ENTERING_WORLD = "PLAYER_ENTERING_WORLD"
+local PXL_ICONS = {
+    easyMode = "Interface/Icons/can-easy-mode.blp",
+    highScore = "Interface/Icons/can-high-score.blp",
+    blue = "Interface/Icons/can-insert-coin.blp",
+    ospuze = "Interface/Icons/can-ospuze.blp",
+    rageMeter = "Interface/Icons/can-rage-meter.blp",
+    sonic = "Interface/Icons/can-sonic.blp",
+    speedRun = "Interface/Icons/can-speed-run.blp"
+}
+
+local iconList = {}
+for key, texturePath in pairs(PXL_ICONS) do
+    table.insert(iconList, texturePath)
+end
+
 local frame = CreateFrame("Frame")
-frame:RegisterEvent("PLAYER_ENTERING_WORLD")
+frame:RegisterEvent(PLAYER_ENTERING_WORLD)
 
 frame:SetScript("OnEvent", function()
 
-    frame:UnregisterEvent("PLAYER_ENTERING_WORLD")
+    -- Toast quest tracker
+    local tracker = CreateFrame("Frame", "PxlTrackerFrame", UIParent, "BackdropTemplate")
+    tracker:SetSize(280, 56)
+    tracker:SetPoint("BOTTOMLEFT", ChatFrame1Tab, "TOPLEFT", 0, 00)
+    tracker:Hide()
+    tracker:SetBackdrop({
+        bgFile = "Interface\\ChatFrame\\ChatFrameBackground",
+        edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border",
+        edgeSize = 14,
+        insets = { left = 2, right = 2, top = 2, bottom = 2 }
+    })
+    tracker:SetBackdropColor(0, 0, 0, 0.7)
+    tracker:SetBackdropBorderColor(0.8, 0.7, 0.3, 1)
 
-    -- Fullscreen overlay
-    local splash = CreateFrame("Frame", nil, UIParent)
+    -- Ikon i Trackern
+    local tIconFrame = CreateFrame("Frame", nil, tracker)
+    tIconFrame:SetSize(32, 32)
+    tIconFrame:SetPoint("LEFT", 12, 0)
+    
+    local tIconTex = tIconFrame:CreateTexture(nil, "ARTWORK")
+    tIconTex:SetAllPoints()
+    tIconTex:SetTexture(iconList[1])
+
+    -- Texter i Trackern
+    local tTitle = tracker:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+    tTitle:SetPoint("TOPLEFT", tIconFrame, "TOPRIGHT", 10, 0)
+    tTitle:SetText("Det Viktigaste Uppdraget")
+
+    local tObj = tracker:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    tObj:SetPoint("BOTTOMLEFT", tIconFrame, "BOTTOMRIGHT", 10, 2)
+    tObj:SetText("- 0/1 Kall PXL")
+
+    -- Slutför-knapp
+    local completeBtn = CreateFrame("Button", nil, tracker, "UIPanelButtonTemplate")
+    completeBtn:SetSize(75, 24)
+    completeBtn:SetPoint("RIGHT", -4, -10)
+    completeBtn:SetText("Klar!")
+
+    completeBtn:SetScript("OnClick", function()
+        tracker:Hide()
+        if SOUNDKIT and SOUNDKIT.IG_QUEST_LIST_COMPLETE then
+            PlaySound(SOUNDKIT.IG_QUEST_LIST_COMPLETE)
+        end
+
+        print("|cffffcc00[Quest Slutfört]:|r Det Viktigaste Uppdraget. Du är redo för raid!")
+    end)
+
+    -- Tracker Pulse Animation
+    local tPulse = tIconFrame:CreateAnimationGroup()
+    tPulse:SetLooping("REPEAT")
+    local tScaleUp = tPulse:CreateAnimation("Scale")
+    tScaleUp:SetOrder(1)
+    tScaleUp:SetScale(1.15, 1.15)
+    tScaleUp:SetDuration(0.5)
+    local tScaleDown = tPulse:CreateAnimation("Scale")
+    tScaleDown:SetOrder(2)
+    tScaleDown:SetScale(0.85, 0.85)
+    tScaleDown:SetDuration(0.3)
+    tPulse:Play()
+
+    -- Tracker Icon Ticker
+    local tTicker = nil
+    local tIndex = 1
+    tracker:SetScript("OnShow", function()
+        if not tTicker then
+            tTicker = C_Timer.NewTicker(0.8, function()
+                tIndex = tIndex + 1
+                if tIndex > #iconList then tIndex = 1 end
+                tIconTex:SetTexture(iconList[tIndex])
+            end)
+        end
+    end)
+    tracker:SetScript("OnHide", function()
+        if tTicker then
+            tTicker:Cancel()
+            tTicker = nil
+        end
+    end)
+
+    -- Pxl questFrame
+    local splash = CreateFrame("Frame", "PxlReminderFrame", UIParent)
     splash:SetAllPoints(UIParent)
     splash:SetFrameStrata("FULLSCREEN_DIALOG")
     splash:SetAlpha(0)
 
-    -- Dark background
     local dim = splash:CreateTexture(nil, "BACKGROUND")
     dim:SetAllPoints()
     dim:SetColorTexture(0, 0, 0, 0.78)
 
-    -- Main panel
-    local panel = CreateFrame("Frame", nil, splash, "BackdropTemplate")
-    panel:SetSize(560, 290)
-    panel:SetPoint("CENTER", 0, 20)
+    local panel = CreateFrame("Frame", "PxlReminderFramePanel", splash, "BackdropTemplate")
+    panel:SetSize(365, 450) 
+    panel:SetPoint("LEFT", 0, 110)
 
     panel:SetBackdrop({
-        bgFile = "Interface\\DialogFrame\\UI-DialogBox-Background-Dark",
         edgeFile = "Interface\\DialogFrame\\UI-DialogBox-Gold-Border",
-        tile = true,
-        tileSize = 32,
         edgeSize = 32,
-        insets = {
-            left = 11,
-            right = 12,
-            top = 12,
-            bottom = 11
-        }
+        insets = { left = 11, right = 12, top = 12, bottom = 11 }
     })
 
-    panel:SetBackdropColor(0.05, 0.03, 0.01, 0.97)
-    panel:SetBackdropBorderColor(1, 0.82, 0.1, 1)
+    local parchment = panel:CreateTexture(nil, "BACKGROUND")
+    parchment:SetPoint("TOPLEFT", 11, -11)
+    parchment:SetPoint("BOTTOMRIGHT", -11, 11)
+    parchment:SetColorTexture(0.92, 0.84, 0.71, 1)
 
-    -- Ensure the panel/splash capture mouse so it won't be dismissed unintentionally
     splash:EnableMouse(true)
     panel:EnableMouse(true)
 
-    -- Glow
-    local glow = panel:CreateTexture(nil, "ARTWORK")
-    glow:SetTexture("Interface\\DialogFrame\\UI-DialogBox-Gold-Background")
-    glow:SetSize(520, 220)
-    glow:SetPoint("CENTER", 0, 8)
-    glow:SetBlendMode("ADD")
-    glow:SetAlpha(0.12)
+    local title = panel:CreateFontString(nil, "OVERLAY", "QuestTitleFont")
+    if not title:GetFont() then title:SetFontObject("GameFontNormalHuge") end 
+    title:SetPoint("TOP", 0, -30)
+    title:SetText("Det Viktigaste Uppdraget")
+    title:SetTextColor(0, 0, 0) 
 
-    -- Top bar
-    local topBar = panel:CreateTexture(nil, "OVERLAY")
-    topBar:SetTexture("Interface\\Artifacts\\ArtifactFrame-DividerBar")
-    topBar:SetSize(500, 18)
-    topBar:SetPoint("TOP", 0, -22)
-    topBar:SetVertexColor(1, 0.82, 0.1, 0.95)
+    local objHeader = panel:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
+    objHeader:SetPoint("TOPLEFT", 30, -75)
+    objHeader:SetText("Uppdrag:")
+    objHeader:SetTextColor(0, 0, 0)
 
-    -- Icon
-    local iconFrame = CreateFrame("Frame", nil, panel)
-    iconFrame:SetSize(54, 54)
-    iconFrame:SetPoint("TOP", 0, -44)
+    local objText = panel:CreateFontString(nil, "OVERLAY", "GameFontBlack")
+    objText:SetPoint("TOPLEFT", objHeader, "BOTTOMLEFT", 0, -5)
+    objText:SetWidth(320)
+    objText:SetJustifyH("LEFT")
+    objText:SetText("Hämta en kall PXL från kylen innan raiden drar igång.")
+
+    local descHeader = panel:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
+    descHeader:SetPoint("TOPLEFT", objText, "BOTTOMLEFT", 0, -20)
+    descHeader:SetText("Beskrivning:")
+    descHeader:SetTextColor(0, 0, 0)
+
+    local descText = panel:CreateFontString(nil, "OVERLAY", "GameFontBlack")
+    descText:SetPoint("TOPLEFT", descHeader, "BOTTOMLEFT", 0, -5)
+    descText:SetWidth(320)
+    descText:SetJustifyH("LEFT")
+    descText:SetText('Hörru! Du kan ju inte dra in i raiden helt torr i strupen. Loggarna kommer ju se bedrövliga ut!\n\nSpring till kylen och hämta en PXL direkt.')
+
+    local rewardHeader = panel:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
+    rewardHeader:SetPoint("TOPLEFT", descText, "BOTTOMLEFT", 0, -30)
+    rewardHeader:SetText("Belöningar:")
+    rewardHeader:SetTextColor(0, 0, 0)
+
+    local rewardTextInfo = panel:CreateFontString(nil, "OVERLAY", "GameFontBlack")
+    rewardTextInfo:SetPoint("TOPLEFT", rewardHeader, "BOTTOMLEFT", 0, -5)
+    rewardTextInfo:SetText("Du kommer att få:")
+
+    local iconFrame = CreateFrame("Frame", "PxlReminderIconFrame", panel)
+    iconFrame:SetSize(50, 50)
+    iconFrame:SetPoint("TOPLEFT", rewardTextInfo, "BOTTOMLEFT", 10, -15)
 
     local iconTex = iconFrame:CreateTexture(nil, "ARTWORK")
     iconTex:SetAllPoints()
-    iconTex:SetTexture("Interface\\Icons\\INV_Drink_27")
-    iconTex:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+    iconTex:SetTexture(iconList[1])
 
-    local iconBorder = iconFrame:CreateTexture(nil, "OVERLAY")
-    iconBorder:SetTexture("Interface\\Common\\IconBorder")
-    iconBorder:SetAllPoints()
-    iconBorder:SetBlendMode("ADD")
+    local rewardName = panel:CreateFontString(nil, "OVERLAY", "GameFontBlack")
+    rewardName:SetPoint("LEFT", iconFrame, "RIGHT", 15, 0)
+    rewardName:SetText("1x Kall PXL")
 
-    -- Title
-    local title = panel:CreateFontString(nil, "OVERLAY", "GameFontNormalHuge")
-    title:SetPoint("TOP", iconFrame, "BOTTOM", 0, -10)
-
-    title:SetText("|cffffcc00Eyoooooo  |TInterface/Icons/can-high-score.blp:32:32|t")
-
-    title:SetShadowOffset(2, -2)
-    title:SetShadowColor(0, 0, 0, 1)
-
-    -- Divider
-    local divider = panel:CreateTexture(nil, "OVERLAY")
-    divider:SetTexture("Interface\\Artifacts\\ArtifactFrame-DividerBar")
-    divider:SetSize(380, 14)
-    divider:SetPoint("TOP", title, "BOTTOM", 0, -10)
-    divider:SetVertexColor(0.9, 0.7, 0.1, 0.65)
-
-    -- Message
-    local msg = panel:CreateFontString(nil, "OVERLAY", "GameFontHighlightLarge")
-    msg:SetPoint("TOP", divider, "BOTTOM", 0, -14)
-
-    msg:SetText("|cfff0e8d0Du har väl inte glömt att fixa\nen kall pxl innan raid?|r")
-
-    msg:SetJustifyH("CENTER")
-    msg:SetShadowOffset(1, -1)
-    msg:SetShadowColor(0, 0, 0, 1)
-
-    -- Footer
-    local footer = panel:CreateFontString(nil, "OVERLAY", "GameFontDisable")
-    footer:SetPoint("BOTTOM", panel, "BOTTOM", 0, 22)
-
-    footer:SetText("|cff888866— kvällens viktigaste reminder —|r")
-
-    -- Bottom bar
-    local bottomBar = panel:CreateTexture(nil, "OVERLAY")
-    bottomBar:SetTexture("Interface\\Artifacts\\ArtifactFrame-DividerBar")
-    bottomBar:SetSize(500, 18)
-    bottomBar:SetPoint("BOTTOM", panel, "BOTTOM", 0, 28)
-    bottomBar:SetVertexColor(1, 0.82, 0.1, 0.95)
-
-    -- Close button
-    local closeBtn = CreateFrame("Button", nil, panel, "UIPanelCloseButton")
-    closeBtn:SetPoint("TOPRIGHT", panel, "TOPRIGHT", 4, 4)
-
-    closeBtn:SetScript("OnClick", function()
+    local acceptBtn = CreateFrame("Button", "PxlAcceptButton", panel, "UIPanelButtonTemplate")
+    acceptBtn:SetSize(100, 20)
+    acceptBtn:SetPoint("BOTTOMRIGHT", -12, 12)
+    acceptBtn:SetText("Acceptera")
+    
+    acceptBtn:SetScript("OnClick", function()
+        if SOUNDKIT and SOUNDKIT.IG_QUEST_LIST_OPEN then
+            PlaySound(SOUNDKIT.IG_QUEST_LIST_OPEN)
+        end
 
         local fadeOut = splash:CreateAnimationGroup()
-
         local alphaOut = fadeOut:CreateAnimation("Alpha")
         alphaOut:SetFromAlpha(splash:GetAlpha())
         alphaOut:SetToAlpha(0)
         alphaOut:SetDuration(0.5)
-
         fadeOut:SetScript("OnFinished", function()
             splash:Hide()
             splash:SetAlpha(0)
+            tracker:Show()
         end)
-
         fadeOut:Play()
-
     end)
 
-    -- Pulse animation
     local pulse = iconFrame:CreateAnimationGroup()
     pulse:SetLooping("REPEAT")
-
     local scaleUp = pulse:CreateAnimation("Scale")
     scaleUp:SetOrder(1)
-    scaleUp:SetScale(1.1, 1.1)
-    scaleUp:SetDuration(1.4)
-
+    scaleUp:SetScale(1.15, 1.15)
+    scaleUp:SetDuration(0.5)
     local scaleDown = pulse:CreateAnimation("Scale")
     scaleDown:SetOrder(2)
-    scaleDown:SetScale(0.91, 0.91)
-    scaleDown:SetDuration(1.4)
-
+    scaleDown:SetScale(0.85, 0.85)
+    scaleDown:SetDuration(0.3)
     pulse:Play()
 
-    -- Fade in
-    local fadeIn = splash:CreateAnimationGroup()
+    local iconTicker = nil;
+    local currentIconIndex = 1
+    local function SwapIcon()
+        currentIconIndex = currentIconIndex + 1
+        if currentIconIndex > #iconList then
+            currentIconIndex = 1
+        end
+        iconTex:SetTexture(iconList[currentIconIndex])
+    end
+    
+    if not iconTicker then
+        iconTicker = C_Timer.NewTicker(0.8, SwapIcon)
+    end
+    
+    iconFrame:SetScript("OnHide", function()
+        if iconTicker then
+            iconTicker:Cancel()
+            iconTicker = nil
+        end
+    end)
 
+    local fadeIn = splash:CreateAnimationGroup()
     local alphaIn = fadeIn:CreateAnimation("Alpha")
     alphaIn:SetFromAlpha(0)
     alphaIn:SetToAlpha(1)
-    alphaIn:SetDuration(3)
+    alphaIn:SetDuration(1.5) 
     fadeIn:SetScript("OnFinished", function()
-            splash:SetAlpha(1)
-        end)
+        splash:SetAlpha(1)
+    end)
 
     fadeIn:Play()
-
 end)
