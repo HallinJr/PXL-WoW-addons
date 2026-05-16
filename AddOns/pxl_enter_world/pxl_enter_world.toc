@@ -1,6 +1,7 @@
-## Interface: 11508
+## Interface: 120005
 ## Version: 1.0.0
 ## Title: Pxl Enter World Reminder
 ## Author: The goats
+## SavedVariables: PxlReminderSettings
 
 pxl_enter_world.lua
